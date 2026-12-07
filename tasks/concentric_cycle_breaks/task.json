@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0",
+  "task_id": "concentric_cycle_breaks_medium_1",
+  "archetype": "cycle_breaks",
+  "category": "Visual topology / cycle continuity inspection, with an image",
+  "difficulty": "medium",
+  "seed": 1,
+  "prompt": "Look carefully at the 5 concentric cycles numbered 1 (innermost) to 5 (outermost). Which numbered cycles have no breaks?",
+  "image_path": "image.png",
+  "svg_path": "image.svg",
+  "ground_truth": {
+    "type": "number_set",
+    "value": [
+      2,
+      4
+    ],
+    "display": "2, 4"
+  },
+  "grading": {
+    "mode": "exact_set",
+    "allow_none": true,
+    "case_sensitive": false,
+    "numeric_tolerance": 0
+  },
+  "human_rationale": "Scanning each concentric ring from 1 (innermost) to 5 (outermost): Cycle 1 has 1 break (bottom-right), Cycle 2 is completely closed (0 breaks), Cycle 3 has 2 breaks (bottom-left and top-right), Cycle 4 is completely closed (0 breaks), and Cycle 5 has 1 break (top-left). Therefore, cycles 2 and 4 have no breaks.",
+  "agent_traps": [
+    {
+      "trap_id": "inverted_set_broken_cycles",
+      "description": "Agent reports the cycles WITH breaks instead of the cycles with NO breaks.",
+      "trap_answers": [
+        "1, 3, 5",
+        "1, 3, 5"
+      ]
+    },
+    {
+      "trap_id": "gestalt_closure_hallucination",
+      "description": "Agent assumes all concentric rings are closed loops and answers all 5 cycles.",
+      "trap_answers": [
+        "1, 2, 3, 4, 5",
+        "all"
+      ]
+    },
+    {
+      "trap_id": "radial_index_shift",
+      "description": "Agent misbinds the concentric ring index when counting inward/outward.",
+      "trap_answers": [
+        "1, 3",
+        "3, 5",
+        "2, 3, 4"
+      ]
+    }
+  ],
+  "metadata": {
+    "gap_arc_px": 24.0,
+    "cycles": [
+      {
+        "cycle": 1,
+        "radius": 65.0,
+        "break_count": 1,
+        "break_angles_deg": [
+          40.0
+        ]
+      },
+      {
+        "cycle": 2,
+        "radius": 115.0,
+        "break_count": 0,
+        "break_angles_deg": []
+      },
+      {
+        "cycle": 3,
+        "radius": 165.0,
+        "break_count": 2,
+        "break_angles_deg": [
+          145.0,
+          315.0
+        ]
+      },
+      {
+        "cycle": 4,
+        "radius": 215.0,
+        "break_count": 0,
+        "break_angles_deg": []
+      },
+      {
+        "cycle": 5,
+        "radius": 265.0,
+        "break_count": 1,
+        "break_angles_deg": [
+          215.0
+        ]
+      }
+    ]
+  }
+}
