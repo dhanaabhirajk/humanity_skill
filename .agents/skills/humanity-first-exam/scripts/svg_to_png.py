@@ -3,7 +3,7 @@
 
 Supports standard vector SVG primitives (<rect>, <circle>, <ellipse>, <line>,
 <polyline>, <polygon>, <text>, and nested <g transform="...">) via renderer.Canvas,
-with optional fallback to rsvg-convert / cairosvg for complex <path> SVGs.
+with optional fallback to rsvg-convert for complex <path> SVGs.
 """
 
 from __future__ import annotations
@@ -18,11 +18,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-HFE_SCRIPTS = Path(__file__).resolve().parents[2] / "humanity-first-exam" / "scripts"
-if str(HFE_SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(HFE_SCRIPTS))
-
-from renderer import Canvas, Color, Point  # noqa: E402
+from renderer import Canvas, Color, Point
 
 NAMED_COLORS: Dict[str, Color] = {
     "black": (0, 0, 0),
@@ -99,8 +95,6 @@ def _get_attr(elem: ET.Element, style: Dict[str, str], name: str, default: Optio
     return default
 
 
-# 2D affine matrix stored as (a, b, c, d, e, f) representing:
-# x' = a*x + c*y + e, y' = b*x + d*y + f
 Mat = Tuple[float, float, float, float, float, float]
 
 
@@ -186,7 +180,7 @@ def _render_element(canvas: Canvas, elem: ET.Element, parent_mat: Mat) -> None:
         return
 
     style = _parse_style(elem.attrib.get("style"))
-    fill = _parse_color(_get_attr(elem, style, "fill", "black" if tag != "line" and tag != "polyline" else "none"))
+    fill = _parse_color(_get_attr(elem, style, "fill", "black" if tag not in ("line", "polyline") else "none"))
     stroke = _parse_color(_get_attr(elem, style, "stroke", "none"))
     sw = _parse_num(_get_attr(elem, style, "stroke-width", "1.5"), 1.5)
     fill_alpha = _parse_num(_get_attr(elem, style, "fill-opacity", "1.0"), 1.0)

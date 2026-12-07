@@ -2,6 +2,7 @@
   "schema_version": "1.0",
   "task_id": "jar_buttons_mixed_hard_244",
   "archetype": "jar_buttons",
+  "category": "Color-filtered visual counting under crowding",
   "difficulty": "hard",
   "seed": 244,
   "prompt": "Look carefully at the 5 numbered jars (1 to 5). Each jar contains 10 small buttons.\nWhich numbered jars contain between 1 and 7 red buttons?\nAnswer with only the qualifying jar number(s) separated by commas, or 'None' if no jar qualifies.",

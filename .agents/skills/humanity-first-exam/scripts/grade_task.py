@@ -12,21 +12,28 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 
 def _extract_focus_text(raw: str) -> str:
-    """Prefer text after 'Answer:' or the last non-empty line if multi-line."""
+    """Prefer text after 'Answer:' or 'Therefore,', or the last non-empty line."""
     text = raw.strip()
     m = re.search(r"(?:final\s+answer|answer)\s*[:\-]\s*(.+)$", text, re.IGNORECASE | re.DOTALL)
     if m:
         return m.group(1).strip()
+    m_th = re.search(r"\b(?:therefore|thus|hence)\b[,:\s]+(.+)$", text, re.IGNORECASE | re.DOTALL)
+    if m_th:
+        return m_th.group(1).strip()
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     return lines[-1] if len(lines) > 1 else text
 
 
 def parse_number_set(raw: str) -> Set[int]:
     focus = _extract_focus_text(raw)
-    low = focus.lower()
-    if re.search(r"\b(none|no\s+jars?|empty|neither|zero)\b", low) or low in ("[]", "{}"):
+    low = focus.lower().strip()
+    if low in ("none", "zero", "0", "[]", "{}"):
         return set()
     nums = [int(x) for x in re.findall(r"-?\d+", focus)]
+    if not nums and re.search(r"\b(none|no\s+jars?|empty|neither)\b", low):
+        return set()
+    if re.match(r"^(?:none|no\s+jars?|empty|neither)\b", low):
+        return set()
     return set(nums)
 
 

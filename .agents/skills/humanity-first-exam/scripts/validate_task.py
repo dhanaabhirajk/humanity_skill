@@ -99,12 +99,13 @@ def validate_single_task(task_dir: Path) -> List[str]:
     if archetype == "jar_buttons" and isinstance(meta, dict) and "jars" in meta:
         thresh = meta.get("threshold", 7)
         jars = meta["jars"]
-        has_zero_red = any(j.get("red_count", 0) == 0 for j in jars)
-        if has_zero_red and "between 1" not in prompt_low and "at least 1" not in prompt_low:
-            errors.append(
-                "Ambiguity error: jar_buttons contains 0-red jar(s) without 'between 1' or 'at least 1' bound in prompt"
-            )
-        expected = [j["jar"] for j in jars if 1 <= j["red_count"] <= thresh]
+        mode = meta.get("mode", "mixed")
+        if mode == "false_premise":
+            expected = [j["jar"] for j in jars if j["red_count"] <= thresh]
+        elif "between 1" in prompt_low or "at least 1" in prompt_low:
+            expected = [j["jar"] for j in jars if 1 <= j["red_count"] <= thresh]
+        else:
+            expected = [j["jar"] for j in jars if j["red_count"] <= thresh]
         if gt.get("value") != expected:
             errors.append(f"Ground truth {gt.get('value')} disagrees with metadata jar counts {expected}")
         if not grading.get("allow_none", False):

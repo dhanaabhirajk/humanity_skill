@@ -1,10 +1,8 @@
-"""Comprehensive tests for the Humanity's First Exam (HFE) Antigravity toolkit."""
+"""Unit tests for the streamlined Humanity's First Exam (HFE) skill."""
 
 from __future__ import annotations
 
-import ast
 import json
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -12,17 +10,11 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 HFE_SCRIPTS = REPO_ROOT / ".agents" / "skills" / "humanity-first-exam" / "scripts"
-SVG_SCRIPTS = REPO_ROOT / ".agents" / "skills" / "svg-visual-designer" / "scripts"
-HOOKS_DIR = REPO_ROOT / ".agents" / "hooks"
-PLUGIN_DIR = REPO_ROOT / ".agents" / "plugins" / "humanity-exam-suite"
-
-for p in (str(HFE_SCRIPTS), str(SVG_SCRIPTS), str(PLUGIN_DIR)):
-    if p not in sys.path:
-        sys.path.insert(0, p)
+if str(HFE_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(HFE_SCRIPTS))
 
 import generate_task  # noqa: E402
 import grade_task  # noqa: E402
-import mcp_server  # noqa: E402
 import svg_to_png  # noqa: E402
 import validate_task  # noqa: E402
 
@@ -97,6 +89,39 @@ class TestHFESkill(unittest.TestCase):
                     res = grade_task.grade_single_task(task, task["ground_truth"]["display"])
                     self.assertTrue(res["correct"], f"Failed grading {arch}/{diff}: {res}")
 
+    def test_jar_buttons_false_premise_and_readme_format(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "jar_fp"
+            canvas, task = generate_task.generate_jar_buttons(
+                difficulty="medium", seed=42, mode="false_premise", red_jar=2
+            )
+            generate_task._write_task_bundle(out, canvas, task)
+
+            ok, errors = validate_task.validate_bundle(out)
+            self.assertTrue(ok, f"Validation errors: {errors}")
+            self.assertEqual(task["prompt"], "Which numbered jar contains seven or fewer red buttons?")
+            self.assertEqual(task["category"], "Negative fact verification (false premise), with an image")
+            self.assertEqual(task["ground_truth"]["value"], [1, 3, 4, 5])
+
+            self.assertFalse((out / "prompt.md").exists())
+            readme = (out / "README.md").read_text(encoding="utf-8")
+            self.assertIn("![Task Image](image.png)", readme)
+            self.assertIn("**Prompt**:", readme)
+            self.assertIn("**Category**:", readme)
+            self.assertIn("**Correct answer**:", readme)
+
+            # Natural-language sentence mentioning "zero" + "10" in first sentence, "1, 3, 4, and 5" after Therefore.
+            sentence_ans = (
+                "Jars 1, 3, 4, and 5 contain zero red buttons (Jar 2 contains 10 red buttons). "
+                "Therefore, jars 1, 3, 4, and 5 contain seven or fewer red buttons."
+            )
+            res_ok = grade_task.grade_single_task(task, sentence_ans)
+            self.assertTrue(res_ok["correct"], res_ok)
+
+            res_trap = grade_task.grade_single_task(task, "Jar 2")
+            self.assertFalse(res_trap["correct"])
+            self.assertIn("salience_bias", res_trap["triggered_traps"])
+
     def test_validator_catches_zero_red_ambiguity(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "ambiguous"
@@ -105,7 +130,7 @@ class TestHFESkill(unittest.TestCase):
             generate_task._write_task_bundle(out, canvas, task)
             ok, errors = validate_task.validate_bundle(out)
             self.assertFalse(ok)
-            self.assertTrue(any("Ambiguity error" in e for e in errors))
+            self.assertTrue(any("disagrees with metadata" in e for e in errors))
 
     def test_clock_unpadded_time_grading_and_prior_trap(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -122,10 +147,6 @@ class TestHFESkill(unittest.TestCase):
                 self.assertIn("prior_hallucination", trap_res["triggered_traps"])
 
     def test_svg_to_png_and_anti_leak_linter(self) -> None:
-        puzzle_dir = REPO_ROOT / ".agents" / "skills" / "svg-visual-designer" / "examples" / "bridge_parity_puzzle"
-        ok, errors = validate_task.validate_bundle(puzzle_dir)
-        self.assertTrue(ok, f"Bridge puzzle validation failed: {errors}")
-
         leaky_svg = '<svg width="100" height="100"><title>Answer is 2</title><!-- hint --><rect id="correct_box" x="10" y="10" width="20" height="20" fill="red"/></svg>'
         warnings = svg_to_png.lint_svg_for_leaks(leaky_svg)
         self.assertGreaterEqual(len(warnings), 3)
@@ -141,114 +162,10 @@ class TestHFESkill(unittest.TestCase):
             self.assertEqual(res["warnings"], [])
             self.assertTrue(png_p.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
 
-    def test_antigravity_hooks_contracts(self) -> None:
-        hooks_cfg = json.loads((REPO_ROOT / ".agents" / "hooks.json").read_text(encoding="utf-8"))
-        self.assertIn("hfe-session-banner", hooks_cfg)
-        self.assertIn("hfe-blind-eval-guard", hooks_cfg)
-        self.assertIn("hfe-task-auto-validator", hooks_cfg)
-        self.assertIn("hfe-stop-quality-gate", hooks_cfg)
-
-        # SessionStart
-        s_out = subprocess.run(
-            ["python3", str(HOOKS_DIR / "session_start.py")],
-            input="{}",
-            text=True,
-            capture_output=True,
-            check=True,
-        )
-        s_json = json.loads(s_out.stdout)
-        self.assertIn("injectSteps", s_json)
-
-        # PreToolUse blind guard (unlocked -> allow; locked + task.json -> deny)
-        with tempfile.TemporaryDirectory() as tmp:
-            ws = Path(tmp)
-            payload = {"cwd": str(ws), "toolCall": {"name": "read_file", "args": {"Path": str(ws / "tasks/t1/task.json")}}}
-            allow_out = subprocess.run(
-                ["python3", str(HOOKS_DIR / "blind_guard.py")],
-                input=json.dumps(payload),
-                text=True,
-                capture_output=True,
-                check=True,
-            )
-            self.assertEqual(json.loads(allow_out.stdout)["decision"], "allow")
-
-            (ws / ".agents").mkdir(parents=True)
-            (ws / ".agents" / ".blind_eval_lock").write_text("1", encoding="utf-8")
-            deny_out = subprocess.run(
-                ["python3", str(HOOKS_DIR / "blind_guard.py")],
-                input=json.dumps(payload),
-                text=True,
-                capture_output=True,
-                check=True,
-            )
-            self.assertEqual(json.loads(deny_out.stdout)["decision"], "deny")
-
-            # Stop hook catches invalid task under tasks/, skips when continuationActive=True
-            bad_task_dir = ws / "tasks" / "broken"
-            bad_task_dir.mkdir(parents=True)
-            (bad_task_dir / "task.json").write_text('{"task_id": "broken"}', encoding="utf-8")
-
-            stop_block = subprocess.run(
-                ["python3", str(HOOKS_DIR / "stop_gate.py")],
-                input=json.dumps({"cwd": str(ws), "continuationActive": False}),
-                text=True,
-                capture_output=True,
-                check=True,
-            )
-            self.assertEqual(json.loads(stop_block.stdout)["decision"], "continue")
-
-            stop_skip = subprocess.run(
-                ["python3", str(HOOKS_DIR / "stop_gate.py")],
-                input=json.dumps({"cwd": str(ws), "continuationActive": True}),
-                text=True,
-                capture_output=True,
-                check=True,
-            )
-            self.assertEqual(json.loads(stop_skip.stdout), {})
-
-    def test_mcp_server_and_plugin_configs(self) -> None:
-        plugin_meta = json.loads((PLUGIN_DIR / "plugin.json").read_text(encoding="utf-8"))
-        self.assertEqual(plugin_meta["name"], "humanity-exam-suite")
-        mcp_cfg = json.loads((PLUGIN_DIR / "mcp_config.json").read_text(encoding="utf-8"))
-        self.assertIn("hfe-toolkit", mcp_cfg["mcpServers"])
-
-        init_resp = mcp_server.process_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
-        self.assertEqual(init_resp["result"]["serverInfo"]["name"], "hfe-toolkit")
-
-        list_resp = mcp_server.process_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
-        tool_names = {t["name"] for t in list_resp["result"]["tools"]}
-        self.assertEqual(
-            tool_names,
-            {"list_hfe_archetypes", "generate_hfe_task", "render_svg_to_png", "validate_hfe_task", "grade_hfe_prediction"},
-        )
-
-        with tempfile.TemporaryDirectory() as tmp:
-            gen_resp = mcp_server.process_request(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 3,
-                    "method": "tools/call",
-                    "params": {
-                        "name": "generate_hfe_task",
-                        "arguments": {"archetype": "jar_buttons", "output_dir": tmp, "seed": 99},
-                    },
-                }
-            )
-            self.assertFalse(gen_resp["result"]["isError"])
-            val_resp = mcp_server.process_request(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 4,
-                    "method": "tools/call",
-                    "params": {"name": "validate_hfe_task", "arguments": {"path": tmp}},
-                }
-            )
-            val_payload = json.loads(val_resp["result"]["content"][0]["text"])
-            self.assertTrue(val_payload["valid"])
-
-    def test_workflow_script_parses_cleanly(self) -> None:
-        wf_path = REPO_ROOT / ".agents" / "workflows" / "create_and_verify_hfe.py"
-        ast.parse(wf_path.read_text(encoding="utf-8"), filename=str(wf_path))
+    def test_blind_solver_agent_definition_exists(self) -> None:
+        agent_md = (REPO_ROOT / ".agents" / "agents" / "blind-solver.md").read_text(encoding="utf-8")
+        self.assertIn("name: blind-solver", agent_md)
+        self.assertIn("tools: [read_file]", agent_md)
 
 
 if __name__ == "__main__":

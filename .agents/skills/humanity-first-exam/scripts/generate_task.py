@@ -89,7 +89,8 @@ def _draw_button(canvas: Canvas, cx: float, cy: float, r: float, color_name: str
 def generate_jar_buttons(
     difficulty: str,
     seed: int,
-    mode: str = "mixed",
+    mode: str = "false_premise",
+    red_jar: int | None = None,
 ) -> Tuple[Canvas, Dict[str, Any]]:
     """Generate 5 numbered jars containing 10 small colored buttons each."""
     rng = random.Random(seed)
@@ -110,7 +111,14 @@ def generate_jar_buttons(
     other_colors = ["blue", "green", "yellow", "purple"]
     jar_specs: List[Dict[str, Any]] = []
 
-    if mode == "null_set":
+    if mode == "false_premise":
+        # Negative fact verification (false premise):
+        # 1 jar has >7 red buttons (10 red), while the other 4 jars have 0 red buttons (<= 7!).
+        salience_idx = (red_jar - 1) if (red_jar and 1 <= red_jar <= num_jars) else 1
+        for i in range(num_jars):
+            red_count = total_per_jar if i == salience_idx else 0
+            jar_specs.append({"jar": i + 1, "red": red_count})
+    elif mode == "null_set":
         # No jar satisfies 1..7 red buttons: 1+ jars have 8..10 red buttons (salience trap),
         # remaining jars have 0 red buttons (10 non-red buttons).
         salience_idx = rng.randrange(num_jars)
@@ -235,15 +243,35 @@ def generate_jar_buttons(
         )
         canvas.text(badge_cx, badge_cy, str(spec["jar"]), size=24, color=(255, 255, 255))
 
-    qualifying = [s["jar"] for s in jar_specs if 1 <= s["red"] <= threshold]
-    salience_jars = [s["jar"] for s in jar_specs if s["red"] > threshold]
-    all_red_jars = [s["jar"] for s in jar_specs if s["red"] == total_per_jar]
-
-    prompt = (
-        f"Look carefully at the 5 numbered jars (1 to 5). Each jar contains {total_per_jar} small buttons.\n"
-        f"Which numbered jars contain between 1 and {threshold} red buttons?\n"
-        "Answer with only the qualifying jar number(s) separated by commas, or 'None' if no jar qualifies."
-    )
+    if mode == "false_premise":
+        qualifying = [s["jar"] for s in jar_specs if s["red"] <= threshold]
+        salience_jars = [s["jar"] for s in jar_specs if s["red"] > threshold]
+        all_red_jars = salience_jars
+        prompt = "Which numbered jar contains seven or fewer red buttons?"
+        category = "Negative fact verification (false premise), with an image"
+        if len(qualifying) > 1:
+            jars_phrase = "Jars " + ", ".join(str(j) for j in qualifying[:-1]) + f" and {qualifying[-1]}"
+        else:
+            jars_phrase = f"Jar {qualifying[0]}" if qualifying else "None"
+        human_rationale = (
+            f"{jars_phrase}, which contain zero red buttons. "
+            f"Jar {salience_jars[0]} is the only jar with red buttons, and it holds more than seven."
+        )
+    else:
+        qualifying = [s["jar"] for s in jar_specs if 1 <= s["red"] <= threshold]
+        salience_jars = [s["jar"] for s in jar_specs if s["red"] > threshold]
+        all_red_jars = [s["jar"] for s in jar_specs if s["red"] == total_per_jar]
+        prompt = (
+            f"Look carefully at the 5 numbered jars (1 to 5). Each jar contains {total_per_jar} small buttons.\n"
+            f"Which numbered jars contain between 1 and {threshold} red buttons?\n"
+            "Answer with only the qualifying jar number(s) separated by commas, or 'None' if no jar qualifies."
+        )
+        category = "Color-filtered visual counting under crowding"
+        human_rationale = (
+            "Humans filter by the color red pre-attentively and count the red buttons in each jar "
+            f"(ignoring non-red buttons), checking 1 <= red_count <= {threshold}. "
+            "Every jar has 10 buttons total, so total-count heuristics fail."
+        )
 
     traps: List[Dict[str, Any]] = []
     if all_red_jars:
@@ -256,7 +284,7 @@ def generate_jar_buttons(
             {
                 "trap_id": "salience_bias",
                 "description": (
-                    f"Jar(s) {all_red_jars} contain 10 red buttons—visually salient red, "
+                    f"Jar(s) {all_red_jars} contain {total_per_jar} red buttons—visually salient red, "
                     f"but exceeding the <= {threshold} red button limit."
                 ),
                 "trap_answers": list(dict.fromkeys(raw_trap)),
@@ -291,6 +319,7 @@ def generate_jar_buttons(
         "schema_version": "1.0",
         "task_id": f"jar_buttons_{mode}_{difficulty}_{seed}",
         "archetype": "jar_buttons",
+        "category": category,
         "difficulty": difficulty,
         "seed": seed,
         "prompt": prompt,
@@ -307,11 +336,7 @@ def generate_jar_buttons(
             "case_sensitive": False,
             "numeric_tolerance": 0,
         },
-        "human_rationale": (
-            "Humans filter by the color red pre-attentively and count the red buttons in each jar "
-            f"(ignoring non-red buttons), checking 1 <= red_count <= {threshold}. "
-            "Every jar has 10 buttons total, so total-count heuristics fail."
-        ),
+        "human_rationale": human_rationale,
         "agent_traps": traps,
         "metadata": {
             "mode": mode,
@@ -803,19 +828,17 @@ def _write_task_bundle(out_dir: Path, canvas: Canvas, task: Dict[str, Any]) -> N
         json.dump(task, f, indent=2)
         f.write("\n")
 
-    traps_md = "\n".join(
-        f"- **{t['trap_id']}**: {t['description']} (trap answers: `{t['trap_answers']}`)"
-        for t in task.get("agent_traps", [])
-    )
+    category = task.get("category") or task["archetype"]
+    if task.get("archetype") == "jar_buttons" and task.get("metadata", {}).get("mode") == "false_premise":
+        correct_answer = task["human_rationale"]
+    else:
+        correct_answer = f"{task['ground_truth']['display']} — {task['human_rationale']}"
+
     readme = (
-        f"# {task['task_id']}\n\n"
-        f"- **Archetype**: `{task['archetype']}`\n"
-        f"- **Difficulty**: `{task['difficulty']}`\n"
-        f"- **Ground Truth**: `{task['ground_truth']['display']}`\n"
-        f"- **Grading Mode**: `{task['grading']['mode']}`\n\n"
-        f"## Prompt\n\n{task['prompt']}\n\n"
-        f"## Why Easy for Humans / Hard for Agents\n\n{task['human_rationale']}\n\n"
-        f"## Agent Traps\n\n{traps_md}\n"
+        f"![Task Image]({task['image_path']})\n\n"
+        f"**Prompt**: {task['prompt']}\n\n"
+        f"**Category**: {category}\n\n"
+        f"**Correct answer**: {correct_answer}\n"
     )
     with open(out_dir / "README.md", "w", encoding="utf-8") as f:
         f.write(readme)
@@ -826,9 +849,10 @@ def generate_single(
     difficulty: str,
     seed: int,
     mode: str,
+    red_jar: int | None = None,
 ) -> Tuple[Canvas, Dict[str, Any]]:
     if archetype == "jar_buttons":
-        return generate_jar_buttons(difficulty=difficulty, seed=seed, mode=mode)
+        return generate_jar_buttons(difficulty=difficulty, seed=seed, mode=mode, red_jar=red_jar)
     if archetype == "grid_counting":
         return generate_grid_counting(difficulty=difficulty, seed=seed)
     if archetype == "clock_reading":
@@ -848,20 +872,25 @@ def main() -> int:
         choices=["jar_buttons", "grid_counting", "clock_reading", "path_connection", "polygon_overlap"],
         help="Task archetype to generate.",
     )
-    parser.add_argument("--output-dir", required=True, help="Output directory for the task bundle.")
+    parser.add_argument(
+        "--output-dir",
+        default=None,
+        help="Output directory (defaults to tasks/<archetype>_<seed>).",
+    )
     parser.add_argument("--difficulty", default="medium", choices=DIFFICULTIES, help="Single-task difficulty.")
     parser.add_argument("--gradient", action="store_true", help="Generate easy/medium/hard gradient variants.")
-    parser.add_argument("--mode", default="mixed", choices=["mixed", "null_set"], help="Jar buttons mode.")
+    parser.add_argument("--mode", default="false_premise", choices=["false_premise", "mixed", "null_set"], help="Jar buttons mode.")
+    parser.add_argument("--red-jar", type=int, default=None, help="1-based jar index holding red buttons in false_premise mode (default: 2).")
     parser.add_argument("--seed", type=int, default=42, help="Deterministic RNG seed.")
     args = parser.parse_args()
 
-    out_root = Path(args.output_dir)
+    out_root = Path(args.output_dir) if args.output_dir else Path("tasks") / f"{args.archetype}_{args.seed}"
     if args.gradient:
         out_root.mkdir(parents=True, exist_ok=True)
         tiers = []
         for idx, diff in enumerate(DIFFICULTIES):
             tier_seed = args.seed + idx * 101
-            canvas, task = generate_single(args.archetype, diff, tier_seed, args.mode)
+            canvas, task = generate_single(args.archetype, diff, tier_seed, args.mode, red_jar=args.red_jar)
             _write_task_bundle(out_root / diff, canvas, task)
             tiers.append(
                 {
@@ -883,7 +912,7 @@ def main() -> int:
             f.write("\n")
         print(f"Generated gradient bundle at {out_root} ({len(tiers)} tiers)")
     else:
-        canvas, task = generate_single(args.archetype, args.difficulty, args.seed, args.mode)
+        canvas, task = generate_single(args.archetype, args.difficulty, args.seed, args.mode, red_jar=args.red_jar)
         _write_task_bundle(out_root, canvas, task)
         print(f"Generated task {task['task_id']} at {out_root} (gt={task['ground_truth']['display']})")
     return 0

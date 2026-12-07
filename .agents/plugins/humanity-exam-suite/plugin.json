@@ -1,5 +1,0 @@
-{
-  "name": "humanity-exam-suite",
-  "author": "humanity_skill",
-  "description": "MCP toolkit for Humanity's First Exam (HFE): programmatic task generation, SVG-to-PNG rasterization, anti-leak linting, bundle validation, and trap-aware grading."
-}
