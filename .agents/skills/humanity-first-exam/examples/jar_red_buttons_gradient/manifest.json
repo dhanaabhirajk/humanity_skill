@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "archetype": "jar_buttons",
+  "mode": "mixed",
+  "seed": 42,
+  "tiers": [
+    {
+      "difficulty": "easy",
+      "path": "easy",
+      "task_id": "jar_buttons_mixed_easy_42",
+      "ground_truth": "4"
+    },
+    {
+      "difficulty": "medium",
+      "path": "medium",
+      "task_id": "jar_buttons_mixed_medium_143",
+      "ground_truth": "5"
+    },
+    {
+      "difficulty": "hard",
+      "path": "hard",
+      "task_id": "jar_buttons_mixed_hard_244",
+      "ground_truth": "1"
+    }
+  ]
+}

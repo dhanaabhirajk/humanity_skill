@@ -1,0 +1,4 @@
+__pycache__/
+*.py[cod]
+.agents/hooks/validation.log
+.agents/.blind_eval_lock

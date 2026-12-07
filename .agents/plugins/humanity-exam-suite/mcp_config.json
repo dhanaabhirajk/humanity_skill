@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "hfe-toolkit": {
+      "command": "python3",
+      "args": [".agents/plugins/humanity-exam-suite/mcp_server.py"]
+    }
+  }
+}

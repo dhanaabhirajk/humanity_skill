@@ -1,0 +1,84 @@
+{
+  "schema_version": "1.0",
+  "task_id": "jar_buttons_mixed_medium_143",
+  "archetype": "jar_buttons",
+  "difficulty": "medium",
+  "seed": 143,
+  "prompt": "Look carefully at the 5 numbered jars (1 to 5). Each jar contains 10 small buttons.\nWhich numbered jars contain between 1 and 7 red buttons?\nAnswer with only the qualifying jar number(s) separated by commas, or 'None' if no jar qualifies.",
+  "image_path": "image.png",
+  "svg_path": "image.svg",
+  "ground_truth": {
+    "type": "number_set",
+    "value": [
+      5
+    ],
+    "display": "5"
+  },
+  "grading": {
+    "mode": "exact_set",
+    "allow_none": true,
+    "case_sensitive": false,
+    "numeric_tolerance": 0
+  },
+  "human_rationale": "Humans filter by the color red pre-attentively and count the red buttons in each jar (ignoring non-red buttons), checking 1 <= red_count <= 7. Every jar has 10 buttons total, so total-count heuristics fail.",
+  "agent_traps": [
+    {
+      "trap_id": "salience_bias",
+      "description": "Jar(s) [3] contain 10 red buttons\u2014visually salient red, but exceeding the <= 7 red button limit.",
+      "trap_answers": [
+        "3",
+        "Jar 3"
+      ]
+    },
+    {
+      "trap_id": "near_boundary_counting_error",
+      "description": "Jar(s) [3, 4] have 8-10 red buttons; off-by-one counting errors cause agents to misclassify them as <= 7.",
+      "trap_answers": [
+        "3,4",
+        "3",
+        "4"
+      ]
+    },
+    {
+      "trap_id": "total_count_trap",
+      "description": "Every jar contains 10 total buttons; agents that count all buttons regardless of color falsely conclude 'None'.",
+      "trap_answers": [
+        "None",
+        "none",
+        "0"
+      ]
+    }
+  ],
+  "metadata": {
+    "mode": "mixed",
+    "threshold": 7,
+    "total_per_jar": 10,
+    "jars": [
+      {
+        "jar": 1,
+        "red_count": 0,
+        "total": 10
+      },
+      {
+        "jar": 2,
+        "red_count": 0,
+        "total": 10
+      },
+      {
+        "jar": 3,
+        "red_count": 10,
+        "total": 10
+      },
+      {
+        "jar": 4,
+        "red_count": 9,
+        "total": 10
+      },
+      {
+        "jar": 5,
+        "red_count": 5,
+        "total": 10
+      }
+    ]
+  }
+}

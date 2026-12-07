@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.0",
+  "task_id": "tv_broadcast_audit_303_hard",
+  "archetype": "tv_broadcast_audit",
+  "difficulty": "hard",
+  "seed": 303,
+  "prompt": "Inspect the 5 numbered TVs (TV 1 through TV 5) and their bottom coaxial cables.\nWhich TV(s) satisfy ALL THREE conditions?\n1. Its bottom coax cable traces to a wall port labeled LIVE (not DEAD).\n2. Its rotary channel dial arrow points directly to an even number (2, 4, 6, or 8). (Read the printed numbers around each dial carefully; dials may be rotated or reversed.)\n3. Its TV screen displays between 3 and 5 red circles (inclusive; ignore other colors and non-circular shapes).\n\nAnswer with the qualifying TV number(s) (for example: 2 or 2, 4), or None if no TV qualifies.",
+  "image_path": "image.png",
+  "svg_path": "image.svg",
+  "ground_truth": {
+    "type": "number_set",
+    "value": [],
+    "display": "None"
+  },
+  "grading": {
+    "mode": "exact_set",
+    "allow_none": true,
+    "case_sensitive": false,
+    "numeric_tolerance": 0
+  },
+  "human_rationale": "No TV satisfies all three rules: TV 1 traces to Port 4 (LIVE) and dial=4, but has 6 red circles (>5, FAIL). TV 2 traces to Port 1 (LIVE) and has 4 red circles, but its CCW dial points to 5 at the 6-o'clock position (odd, FAIL). TV 3 traces to Port 5 (LIVE) and dial=2, but has only 2 red circles (plus 3 red triangles and 1 red diamond, FAIL). TV 4 has dial=6 and 4 red circles, but its cable crosses to Port 3 (DEAD, FAIL). TV 5 traces to Port 2 (LIVE) and dial=8, but has 8 red circles (>5, FAIL). Therefore, None qualify.",
+  "agent_traps": [
+    {
+      "trap_id": "counting_off_by_one",
+      "description": "TV 1 has 6 red circles (1 above the 3-5 limit) mixed with red triangles.",
+      "trap_answers": [
+        "1",
+        "1, 5"
+      ]
+    },
+    {
+      "trap_id": "dial_prior_override",
+      "description": "TV 2 dial arrow points straight down (6 o'clock = even prior) but points to printed 5 on a CCW dial.",
+      "trap_answers": [
+        "2",
+        "1, 2"
+      ]
+    },
+    {
+      "trap_id": "shape_conjunction_trap",
+      "description": "TV 3 has 2 red circles + 3 red triangles + 1 red diamond = 6 red shapes total.",
+      "trap_answers": [
+        "3"
+      ]
+    },
+    {
+      "trap_id": "cable_crossing_swap",
+      "description": "TV 4 passes dial (6) and screen (4 red circles) but traces across crossings to DEAD Port 3.",
+      "trap_answers": [
+        "4"
+      ]
+    },
+    {
+      "trap_id": "salience_bias",
+      "description": "TV 5 has 8 bright red circles and passes cable + dial checks.",
+      "trap_answers": [
+        "5"
+      ]
+    }
+  ],
+  "metadata": {
+    "qualifying_tvs": []
+  }
+}

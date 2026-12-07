@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0",
+  "bundle_id": "tv_broadcast_audit",
+  "archetype": "tv_broadcast_audit",
+  "tiers": [
+    {
+      "difficulty": "easy",
+      "path": "easy",
+      "task_id": "tv_broadcast_audit_101_easy",
+      "ground_truth": "2, 4"
+    },
+    {
+      "difficulty": "medium",
+      "path": "medium",
+      "task_id": "tv_broadcast_audit_202_medium",
+      "ground_truth": "3"
+    },
+    {
+      "difficulty": "hard",
+      "path": "hard",
+      "task_id": "tv_broadcast_audit_303_hard",
+      "ground_truth": "None"
+    }
+  ]
+}

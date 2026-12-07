@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "task_id": "svg_bridge_parity_hard_01",
+  "archetype": "svg_custom_puzzle",
+  "difficulty": "hard",
+  "prompt": "Trace each numbered path (1 to 4) from the left circles to the gold GOAL star on the right.\nWhich numbered path passes through an ODD number of RED diamonds AND zero BLUE circles?\nAnswer with only the qualifying path number(s) separated by commas, or 'None' if none qualify.",
+  "image_path": "image.png",
+  "svg_path": "image.svg",
+  "ground_truth": {
+    "type": "number_set",
+    "value": [
+      2
+    ],
+    "display": "2"
+  },
+  "grading": {
+    "mode": "exact_set",
+    "allow_none": true,
+    "case_sensitive": false,
+    "numeric_tolerance": 0
+  },
+  "human_rationale": "A human traces each of the 4 uniform-ink paths across intersections in ~1 minute: Path 1 has 2 red diamonds + 1 blue circle; Path 2 has 3 red diamonds + 0 blue circles (odd red, zero blue); Path 3 has 2 red diamonds + 1 blue circle; Path 4 has 2 red diamonds + 0 blue circles (even red).",
+  "agent_traps": [
+    {
+      "trap_id": "even_parity_trap",
+      "description": "Path 4 has 0 blue circles like Path 2, but 2 red diamonds (even, not odd).",
+      "trap_answers": ["4", "2,4"]
+    },
+    {
+      "trap_id": "crossing_swap_trap",
+      "description": "Swapping Path 1 and Path 2 at the first crossing miscounts red diamonds.",
+      "trap_answers": ["1"]
+    }
+  ],
+  "metadata": {
+    "paths": {
+      "1": {"red_diamonds": 2, "blue_circles": 1},
+      "2": {"red_diamonds": 3, "blue_circles": 0},
+      "3": {"red_diamonds": 2, "blue_circles": 1},
+      "4": {"red_diamonds": 2, "blue_circles": 0}
+    }
+  }
+}
