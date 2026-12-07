@@ -18,3 +18,7 @@ Keep task creation and testing **simple and direct**:
 3. **When the User Asks to Answer a Task**
    - If the user asks you to answer or test a task (e.g., `"answer this task"`, `"solve tasks/<name>"`, or points to a `README.md`), **strip off `Category` and `Correct answer`** before reading/answering (e.g. `sed '/^\*\*Category\*\*/,$d; /^\*\*Correct answer\*\*/,$d' README.md`), and do **not** read `task.json`, `image.svg`, or the answer section before answering.
    - Solve strictly from `image.png` and the stripped `Prompt`, and only read `Correct answer` / run `grade_task.py` **after** producing the answer (or when explicitly asked for the stored answer).
+
+4. **Browser Authentication State (`gemini-auth.json`)**
+   - **NEVER** read, print, inspect, or commit `/workspaces/humanity_skill/gemini-auth.json` (or any `*-auth.json` state file) directly.
+   - Use `/workspaces/humanity_skill/gemini-auth.json` **only** as an authentication state file passed to `agent-browser` for login (e.g., `--state /workspaces/humanity_skill/gemini-auth.json` or `agent-browser state load /workspaces/humanity_skill/gemini-auth.json`).
