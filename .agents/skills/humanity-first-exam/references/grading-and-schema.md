@@ -8,7 +8,7 @@ Every task bundle must satisfy all four evaluation criteria:
 3. **Reproducibility**: The model failure repeats on re-runs, prompt rewordings, and surface-detail variants (changed names, objects, numbers, image).
 4. **Uniqueness**: Not a copy of a viral post (e.g., `"How many R's are in strawberry?"`), existing benchmark, or near-duplicate of existing `tasks/`.
 
-**Images**: At most **one** image per task (`image.png`), legible at normal size, with the answer determinable from the image alone. Avoid AI-generated images with misspellings, warped details, or unclear objects.
+**Prompt & Images**: Keep `prompt` (and `evaluation.reworded_prompts`) strictly **under 500 characters** (`< 500` chars). At most **one** image per task (`image.png`), legible at normal size, with the answer determinable from the image alone. Avoid AI-generated images with misspellings, warped details, or unclear objects.
 
 ## Bundle Directory Layout
 
@@ -19,7 +19,7 @@ A single-tier task bundle:
 ├── image.png          # Single rendered task image (legible at normal size)
 ├── image.svg          # Vector source (recommended over AI-generated images)
 ├── task.json          # Prompt, ground truth / rubric, evaluation metadata, traps
-└── README.md          # Single summary: Image, Prompt, Category, Correct answer
+└── README.md          # Single summary: Image, Prompt, Category, Correct answer, Explain your reasoning / twist
 ```
 
 A gradient task bundle (`--gradient`):

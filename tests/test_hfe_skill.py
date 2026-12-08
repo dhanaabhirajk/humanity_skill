@@ -109,6 +109,7 @@ class TestHFESkill(unittest.TestCase):
             self.assertIn("**Prompt**:", readme)
             self.assertIn("**Category**:", readme)
             self.assertIn("**Correct answer**:", readme)
+            self.assertIn("**Explain your reasoning, or the twist the model is likely to miss**:", readme)
 
             # Natural-language sentence mentioning "zero" + "10" in first sentence, "1, 3, 4, and 5" after Therefore.
             sentence_ans = (
@@ -271,6 +272,14 @@ class TestHFESkill(unittest.TestCase):
             viral = dict(task, prompt="How many R's are in strawberry? Answer with the number only.")
             ok_viral, errs_viral = validate_task.check_task_eligibility(viral)
             self.assertEqual(len(ok_viral), 1)
+
+            # Prompt >= 500 characters must be rejected; 499 characters must pass.
+            long_prompt = ("Count the red triangles. Answer with a single integer only. " + ("x" * 500))[:500]
+            errs_long, _ = validate_task.check_task_eligibility(dict(task, prompt=long_prompt))
+            self.assertTrue(any("less than 500" in e for e in errs_long))
+
+            ok_499, _ = validate_task.check_task_eligibility(dict(task, prompt=long_prompt[:499]))
+            self.assertEqual(ok_499, [])
 
             # Near-duplicate check across tasks directory.
             t2 = root / "task_two"

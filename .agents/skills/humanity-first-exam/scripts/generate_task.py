@@ -928,11 +928,22 @@ def _write_task_bundle(out_dir: Path, canvas: Canvas, task: Dict[str, Any]) -> N
     else:
         correct_answer = f"{task['ground_truth']['display']} — {task['human_rationale']}"
 
+    trap_notes = [
+        str(t.get("description", "")).strip()
+        for t in task.get("agent_traps", [])
+        if str(t.get("description", "")).strip()
+    ]
+    reasoning_parts = [str(task.get("human_rationale", "")).strip()]
+    if trap_notes:
+        reasoning_parts.append("Model twist: " + " ".join(trap_notes))
+    reasoning_twist = " ".join(p for p in reasoning_parts if p)
+
     readme = (
         f"![Task Image]({task['image_path']})\n\n"
         f"**Prompt**: {task['prompt']}\n\n"
         f"**Category**: {category}\n\n"
-        f"**Correct answer**: {correct_answer}\n"
+        f"**Correct answer**: {correct_answer}\n\n"
+        f"**Explain your reasoning, or the twist the model is likely to miss**: {reasoning_twist}\n"
     )
     with open(out_dir / "README.md", "w", encoding="utf-8") as f:
         f.write(readme)

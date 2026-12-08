@@ -29,7 +29,8 @@ Keep tasks **simple, clean, and direct**: solvable by a child or non-technical a
 - **Copied or famous** (e.g., `"How many R's are in strawberry?"`).
 - **Off-limits topics** (recent events, questions about the model itself, safety/jailbreak prompts, opinions, trivia, false claims about private individuals).
 
-### Answer Field & Image Rules
+### Answer Field, Prompt & Image Rules
+- **Prompt length**: Keep `prompt` (and any `reworded_prompts`) strictly **under 500 characters** (`< 500` chars).
 - **Exact value**: For one short answer (a number, a name, a list of colors), **put the output format directly in the prompt** (e.g., `"separated by semicolons"` or `"answer with the number only"`).
 - **Rubric**: When several phrasings are correct, use `grading.mode = "rubric"` and state **what must be in the answer** and **what counts as wrong** (e.g., `"Must say that no box contains six keys. Answering 'Box 4' is incorrect."`).
 - **Images**: At most **one** image per task (`image.png`), legible at normal size, and the answer must be determinable from the image alone.
@@ -58,7 +59,7 @@ Pick one of two clean paths:
        tasks/<task_name>/image.png \
        --lint
      ```
-  3. Write `tasks/<task_name>/task.json` (including `evaluation` metadata and `reworded_prompts`) following [references/grading-and-schema.md](./references/grading-and-schema.md), and `tasks/<task_name>/README.md` with strictly Image, Prompt, Category, and Correct answer.
+  3. Write `tasks/<task_name>/task.json` (including `evaluation` metadata and `reworded_prompts`) following [references/grading-and-schema.md](./references/grading-and-schema.md), and `tasks/<task_name>/README.md` with strictly Image, Prompt, Category, Correct answer, and **Explain your reasoning, or the twist the model is likely to miss**.
 
 Then:
 - Inspect `image.png` visually using `read_file` to verify legibility at normal size and zero ambiguity.
@@ -72,7 +73,7 @@ Then:
 
 ### 2. Trigger `blind-solver` on Gemini 4 Hydrogen (High) (+ Reproducibility)
 
-Strip `**Category**` and `**Correct answer**` from `README.md` (or read `prompt` from `task.json`) and launch `invoke_subagent` calls with `TypeName: "blind-solver"` and `Model: "inherit"` (Gemini 4 Hydrogen (High); no need to test on flash models), passing **ONLY** `image.png` + `Prompt` (**NEVER** pass `README.md`, `Correct answer`, `Category`, skills, `task.json`, `image.svg`, or extra context):
+Strip `**Category**`, `**Correct answer**`, and `**Explain your reasoning, or the twist the model is likely to miss**` from `README.md` (or read `prompt` from `task.json`) and launch `invoke_subagent` calls with `TypeName: "blind-solver"` and `Model: "inherit"` (Gemini 4 Hydrogen (High); no need to test on flash models), passing **ONLY** `image.png` + `Prompt` (**NEVER** pass `README.md`, `Correct answer`, `Category`, reasoning/twist notes, skills, `task.json`, `image.svg`, or extra context):
 1. **Original prompt** (run 2+ times to check stability).
 2. **Reworded prompt** (from `evaluation.reworded_prompts` or a clear paraphrase keeping the same format instruction).
 3. **Surface-detail variant** (e.g., regenerated with a different `--seed` / `--target-color` / changed names, numbers, or objects) to confirm the failure generalizes.

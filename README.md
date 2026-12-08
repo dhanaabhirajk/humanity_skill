@@ -5,7 +5,7 @@ Simple **Humanity's First Exam (HFE)** visual task creator for Antigravity, alig
 ## Simple Flow
 
 1. Ask Antigravity to create a task (e.g., *"Create a simple task related to balls"*).
-2. It checks eligibility (no tools/bookkeeping, no niche wordplay/trivia, no riddles/gotchas, no warped/illegible images, no refusal/off-limits topics, no viral copies) and builds a clean single-image visual task under `tasks/<task_name>/` (`image.svg` -> `image.png` + `task.json` + `README.md`) using [SKILL.md](.agents/skills/humanity-first-exam/SKILL.md) and [AGENTS.md](AGENTS.md).
+2. It checks eligibility (no tools/bookkeeping, no niche wordplay/trivia, no riddles/gotchas, no warped/illegible images, no refusal/off-limits topics, no viral copies), keeps prompts `< 500` chars, and builds a clean single-image visual task under `tasks/<task_name>/` (`image.svg` -> `image.png` + `task.json` + `README.md` with Image, Prompt, Category, Correct answer, and Explain your reasoning / twist) using [SKILL.md](.agents/skills/humanity-first-exam/SKILL.md) and [AGENTS.md](AGENTS.md).
 3. It immediately launches [blind-solver](.agents/agents/blind-solver.md) subagents with **no skills or extra files** (only `image.png` + the question) using Gemini 4 Hydrogen (High) (`Model: "inherit"`)—including re-runs, a reworded prompt, and a surface-detail variant—then grades them with `grade_task.py`.
 
 ## CLI Commands

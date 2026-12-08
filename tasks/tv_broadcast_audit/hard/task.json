@@ -4,7 +4,7 @@
   "archetype": "tv_broadcast_audit",
   "difficulty": "hard",
   "seed": 303,
-  "prompt": "Inspect the 5 numbered TVs (TV 1 through TV 5) and their bottom coaxial cables.\nWhich TV(s) satisfy ALL THREE conditions?\n1. Its bottom coax cable traces to a wall port labeled LIVE (not DEAD).\n2. Its rotary channel dial arrow points directly to an even number (2, 4, 6, or 8). (Read the printed numbers around each dial carefully; dials may be rotated or reversed.)\n3. Its TV screen displays between 3 and 5 red circles (inclusive; ignore other colors and non-circular shapes).\n\nAnswer with the qualifying TV number(s) (for example: 2 or 2, 4), or None if no TV qualifies.",
+  "prompt": "Inspect TVs 1–5 and their bottom cables. Which TV(s) meet ALL 3 rules?\n1. Cable traces to a LIVE port (not DEAD).\n2. Dial arrow points to an even printed number (2, 4, 6, or 8; dials may be rotated or reversed).\n3. Screen has 3–5 red circles (ignore other colors and shapes).\nAnswer with the TV number(s) separated by commas, or None.",
   "image_path": "image.png",
   "svg_path": "image.svg",
   "ground_truth": {
@@ -58,6 +58,14 @@
       ]
     }
   ],
+  "evaluation": {
+    "relatability": "A non-technical adult can trace the 5 cables, read the 5 dials, and count red circles on each screen without tools in ~1-2 minutes.",
+    "fundamental_logic": "Tests visual cable tracing, reading rotated/reversed dials, and color-shape conjunction counting with one unambiguous answer (None).",
+    "uniqueness": "Original TV broadcast audit visual puzzle.",
+    "reworded_prompts": [
+      "Check TVs 1–5 in the image. Which TV(s) satisfy all three: (1) bottom cable leads to a LIVE port, (2) dial points to a printed even number (2, 4, 6, or 8), and (3) screen shows 3 to 5 red circles only? Reply with TV number(s) separated by commas, or None."
+    ]
+  },
   "metadata": {
     "qualifying_tvs": []
   }

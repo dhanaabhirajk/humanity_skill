@@ -36,6 +36,7 @@ VALID_GRADING_MODES = {
 }
 
 RASTER_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+MAX_PROMPT_CHARS = 500
 
 VIRAL_OR_FAMOUS_PATTERNS: Tuple[Tuple[str, str], ...] = (
     (r"\bhow\s+many\s+r'?s?\b.*\bstrawberr", "Copied/viral prompt ('How many R's in strawberry?')"),
@@ -92,6 +93,10 @@ def check_task_eligibility(task: Dict[str, Any]) -> Tuple[List[str], List[str]]:
 
     if not prompt:
         errors.append("prompt must be a non-empty string")
+    elif len(prompt) >= MAX_PROMPT_CHARS:
+        errors.append(
+            f"Prompt is {len(prompt)} characters; must be strictly less than {MAX_PROMPT_CHARS} characters"
+        )
 
     for pattern, reason in VIRAL_OR_FAMOUS_PATTERNS:
         if re.search(pattern, combined, re.IGNORECASE | re.DOTALL):
@@ -119,8 +124,15 @@ def check_task_eligibility(task: Dict[str, Any]) -> Tuple[List[str], List[str]]:
         if reworded is not None:
             if not isinstance(reworded, list) or not all(isinstance(p, str) and p.strip() for p in reworded):
                 errors.append("'evaluation.reworded_prompts' must be a list of non-empty strings")
-            elif prompt and any(p.strip() == prompt for p in reworded):
-                warnings.append("'evaluation.reworded_prompts' includes an identical copy of 'prompt'")
+            else:
+                for idx, rp in enumerate(reworded):
+                    if len(rp.strip()) >= MAX_PROMPT_CHARS:
+                        errors.append(
+                            f"'evaluation.reworded_prompts[{idx}]' is {len(rp.strip())} characters; "
+                            f"must be strictly less than {MAX_PROMPT_CHARS} characters"
+                        )
+                if prompt and any(p.strip() == prompt for p in reworded):
+                    warnings.append("'evaluation.reworded_prompts' includes an identical copy of 'prompt'")
 
     return errors, warnings
 
@@ -176,9 +188,21 @@ def _validate_readme(task_dir: Path, strict: bool, errors: List[str], warnings: 
         return
 
     text = readme_path.read_text(encoding="utf-8")
-    for marker in ("![", "**Prompt**:", "**Category**:", "**Correct answer**:"):
-        if marker not in text:
+    if "![" not in text:
+        msg = f"README.md in {task_dir} is missing required section '!['"
+        (errors if strict else warnings).append(msg)
+    for marker in (
+        "**Prompt**:",
+        "**Category**:",
+        "**Correct answer**:",
+        "**Explain your reasoning, or the twist the model is likely to miss**:",
+    ):
+        m = re.search(rf"^{re.escape(marker)}\s*(.*)$", text, re.MULTILINE)
+        if not m:
             msg = f"README.md in {task_dir} is missing required section '{marker}'"
+            (errors if strict else warnings).append(msg)
+        elif not m.group(1).strip():
+            msg = f"README.md in {task_dir} has empty section '{marker}'"
             (errors if strict else warnings).append(msg)
 
 
