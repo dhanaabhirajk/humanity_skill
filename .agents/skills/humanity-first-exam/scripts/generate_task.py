@@ -91,12 +91,16 @@ def generate_jar_buttons(
     seed: int,
     mode: str = "false_premise",
     red_jar: int | None = None,
+    target_color: str = "red",
 ) -> Tuple[Canvas, Dict[str, Any]]:
     """Generate 5 numbered jars containing 10 small colored buttons each."""
     rng = random.Random(seed)
     num_jars = 5
     total_per_jar = 10
     threshold = 7
+
+    if target_color not in PALETTE:
+        raise ValueError(f"Unsupported target_color '{target_color}'")
 
     if difficulty == "easy":
         btn_r = 13.5
@@ -108,7 +112,7 @@ def generate_jar_buttons(
         btn_r = 9.5
         min_dist = btn_r * 1.72
 
-    other_colors = ["blue", "green", "yellow", "purple"]
+    other_colors = [c for c in ("red", "blue", "green", "yellow", "purple") if c != target_color]
     jar_specs: List[Dict[str, Any]] = []
 
     if mode == "false_premise":
@@ -159,13 +163,13 @@ def generate_jar_buttons(
 
     # Assign exact button color lists (always 10 buttons per jar).
     for spec in jar_specs:
-        red_n = spec["red"]
-        non_red_n = total_per_jar - red_n
+        target_n = spec["red"]
+        non_target_n = total_per_jar - target_n
         if difficulty == "easy":
             c = rng.choice(other_colors)
-            colors = ["red"] * red_n + [c] * non_red_n
+            colors = [target_color] * target_n + [c] * non_target_n
         else:
-            colors = ["red"] * red_n + [rng.choice(other_colors) for _ in range(non_red_n)]
+            colors = [target_color] * target_n + [rng.choice(other_colors) for _ in range(non_target_n)]
         rng.shuffle(colors)
         spec["colors"] = colors
         spec["total"] = total_per_jar
@@ -246,57 +250,72 @@ def generate_jar_buttons(
     if mode == "false_premise":
         qualifying = [s["jar"] for s in jar_specs if s["red"] <= threshold]
         salience_jars = [s["jar"] for s in jar_specs if s["red"] > threshold]
-        all_red_jars = salience_jars
-        prompt = "Which numbered jar contains seven or fewer red buttons?"
+        all_target_jars = salience_jars
+        prompt = f"Which numbered jar contains seven or fewer {target_color} buttons?"
         category = "Negative fact verification (false premise), with an image"
         if len(qualifying) > 1:
             jars_phrase = "Jars " + ", ".join(str(j) for j in qualifying[:-1]) + f" and {qualifying[-1]}"
         else:
             jars_phrase = f"Jar {qualifying[0]}" if qualifying else "None"
         human_rationale = (
-            f"{jars_phrase}, which contain zero red buttons. "
-            f"Jar {salience_jars[0]} is the only jar with red buttons, and it holds more than seven."
+            f"{jars_phrase}, which contain zero {target_color} buttons. "
+            f"Jar {salience_jars[0]} is the only jar with {target_color} buttons, and it holds more than seven."
         )
+        reworded_prompts = [
+            f"Looking at the 5 numbered jars, which jar(s) hold at most 7 {target_color} buttons?",
+            f"Which of the numbered jars have 7 or fewer {target_color} buttons?",
+        ]
     else:
         qualifying = [s["jar"] for s in jar_specs if 1 <= s["red"] <= threshold]
         salience_jars = [s["jar"] for s in jar_specs if s["red"] > threshold]
-        all_red_jars = [s["jar"] for s in jar_specs if s["red"] == total_per_jar]
+        all_target_jars = [s["jar"] for s in jar_specs if s["red"] == total_per_jar]
         prompt = (
             f"Look carefully at the 5 numbered jars (1 to 5). Each jar contains {total_per_jar} small buttons.\n"
-            f"Which numbered jars contain between 1 and {threshold} red buttons?\n"
+            f"Which numbered jars contain between 1 and {threshold} {target_color} buttons?\n"
             "Answer with only the qualifying jar number(s) separated by commas, or 'None' if no jar qualifies."
         )
         category = "Color-filtered visual counting under crowding"
         human_rationale = (
-            "Humans filter by the color red pre-attentively and count the red buttons in each jar "
-            f"(ignoring non-red buttons), checking 1 <= red_count <= {threshold}. "
+            f"Humans filter by the color {target_color} pre-attentively and count the {target_color} buttons in each jar "
+            f"(ignoring other colors), checking 1 <= count <= {threshold}. "
             "Every jar has 10 buttons total, so total-count heuristics fail."
         )
+        reworded_prompts = [
+            (
+                f"In the image of 5 numbered jars (each with {total_per_jar} buttons), identify every jar "
+                f"holding from 1 to {threshold} {target_color} buttons. "
+                "Answer with only the qualifying jar number(s) separated by commas, or 'None' if no jar qualifies."
+            ),
+            (
+                f"Count only the {target_color} buttons inside jars 1–5. Which jar(s) have between 1 and {threshold} "
+                f"{target_color} buttons? Answer with only the jar number(s) separated by commas, or 'None'."
+            ),
+        ]
 
     traps: List[Dict[str, Any]] = []
-    if all_red_jars:
+    if all_target_jars:
         raw_trap = (
-            [",".join(str(x) for x in all_red_jars)]
-            + [str(x) for x in all_red_jars]
-            + [f"Jar {x}" for x in all_red_jars]
+            [",".join(str(x) for x in all_target_jars)]
+            + [str(x) for x in all_target_jars]
+            + [f"Jar {x}" for x in all_target_jars]
         )
         traps.append(
             {
                 "trap_id": "salience_bias",
                 "description": (
-                    f"Jar(s) {all_red_jars} contain {total_per_jar} red buttons—visually salient red, "
-                    f"but exceeding the <= {threshold} red button limit."
+                    f"Jar(s) {all_target_jars} contain {total_per_jar} {target_color} buttons—visually salient {target_color}, "
+                    f"but exceeding the <= {threshold} {target_color} button limit."
                 ),
                 "trap_answers": list(dict.fromkeys(raw_trap)),
             }
         )
-    if salience_jars and set(salience_jars) != set(all_red_jars):
+    if salience_jars and set(salience_jars) != set(all_target_jars):
         raw_near = [",".join(str(x) for x in salience_jars)] + [str(x) for x in salience_jars]
         traps.append(
             {
                 "trap_id": "near_boundary_counting_error",
                 "description": (
-                    f"Jar(s) {salience_jars} have 8-10 red buttons; off-by-one counting errors "
+                    f"Jar(s) {salience_jars} have 8-10 {target_color} buttons; off-by-one counting errors "
                     "cause agents to misclassify them as <= 7."
                 ),
                 "trap_answers": list(dict.fromkeys(raw_near)),
@@ -338,11 +357,27 @@ def generate_jar_buttons(
         },
         "human_rationale": human_rationale,
         "agent_traps": traps,
+        "evaluation": {
+            "relatability": "A child or non-technical adult counts up to 10 colored buttons per jar in under 1 minute with no tools.",
+            "fundamental_logic": f"Tests color-filtered counting ({target_color} only) with a single clear answer key.",
+            "uniqueness": "Parametric visual counting instance; verify uniqueness against tasks/ before submission.",
+            "reworded_prompts": reworded_prompts,
+            "surface_variant_hint": f"Re-generate with a different --seed and --target-color (e.g. blue or green) to confirm reproducibility.",
+        },
         "metadata": {
             "mode": mode,
+            "target_color": target_color,
             "threshold": threshold,
             "total_per_jar": total_per_jar,
-            "jars": [{"jar": s["jar"], "red_count": s["red"], "total": s["total"]} for s in jar_specs],
+            "jars": [
+                {
+                    "jar": s["jar"],
+                    "red_count": s["red"] if target_color == "red" else 0,
+                    "target_count": s["red"],
+                    "total": s["total"],
+                }
+                for s in jar_specs
+            ],
         },
     }
     return canvas, task
@@ -375,7 +410,12 @@ def _draw_shape(
         canvas.polygon(pts, fill=fill, stroke=stroke, stroke_width=2.0)
 
 
-def generate_grid_counting(difficulty: str, seed: int) -> Tuple[Canvas, Dict[str, Any]]:
+def generate_grid_counting(
+    difficulty: str,
+    seed: int,
+    target_color: str = "red",
+    target_shape: str = "triangle",
+) -> Tuple[Canvas, Dict[str, Any]]:
     """Generate a dense conjunction-search shape counting grid."""
     rng = random.Random(seed)
     if difficulty == "easy":
@@ -387,7 +427,12 @@ def generate_grid_counting(difficulty: str, seed: int) -> Tuple[Canvas, Dict[str
 
     shapes = ["triangle", "circle", "square"]
     colors = ["red", "blue", "green", "yellow"]
-    target_color, target_shape = "red", "triangle"
+    if target_color not in colors:
+        raise ValueError(f"Unsupported grid_counting target_color '{target_color}'")
+    if target_shape not in shapes:
+        raise ValueError(f"Unsupported grid_counting target_shape '{target_shape}'")
+    other_colors = [c for c in colors if c != target_color]
+    other_shapes = [s for s in shapes if s != target_shape]
 
     cells: List[Tuple[str, str]] = []
     target_count = rng.randint(grid_n, grid_n + 4)
@@ -396,11 +441,11 @@ def generate_grid_counting(difficulty: str, seed: int) -> Tuple[Canvas, Dict[str
     while len(cells) < grid_n * grid_n:
         # Bias distractors toward same color OR same shape.
         if rng.random() < 0.4:
-            cells.append((target_color, rng.choice(["circle", "square"])))
+            cells.append((target_color, rng.choice(other_shapes)))
         elif rng.random() < 0.7:
-            cells.append((rng.choice(["blue", "green", "yellow"]), target_shape))
+            cells.append((rng.choice(other_colors), target_shape))
         else:
-            cells.append((rng.choice(["blue", "green", "yellow"]), rng.choice(["circle", "square"])))
+            cells.append((rng.choice(other_colors), rng.choice(other_shapes)))
     rng.shuffle(cells)
 
     w, h = 640, 640
@@ -426,8 +471,8 @@ def generate_grid_counting(difficulty: str, seed: int) -> Tuple[Canvas, Dict[str
         ang = rng.uniform(-0.35, 0.35) if difficulty != "easy" else 0.0
         _draw_shape(canvas, sname, cx, cy, size, cname, angle_rad=ang)
 
-    red_total = sum(1 for c, _ in cells if c == target_color)
-    tri_total = sum(1 for _, s in cells if s == target_shape)
+    color_total = sum(1 for c, _ in cells if c == target_color)
+    shape_total = sum(1 for _, s in cells if s == target_shape)
 
     prompt = (
         f"Count the exact number of {target_color.upper()} {target_shape.upper()}S in the grid.\n"
@@ -455,25 +500,37 @@ def generate_grid_counting(difficulty: str, seed: int) -> Tuple[Canvas, Dict[str
         },
         "human_rationale": (
             "Humans perform visual conjunction search reliably across a clean grid, "
-            "counting only items matching both red color and triangle geometry."
+            f"counting only items matching both {target_color} color and {target_shape} geometry."
         ),
         "agent_traps": [
             {
                 "trap_id": "color_only_trap",
-                "description": "Total red shapes regardless of geometry.",
-                "trap_answers": [str(red_total)],
+                "description": f"Total {target_color} shapes regardless of geometry.",
+                "trap_answers": [str(color_total)],
             },
             {
                 "trap_id": "shape_only_trap",
-                "description": "Total triangles regardless of color.",
-                "trap_answers": [str(tri_total)],
+                "description": f"Total {target_shape}s regardless of color.",
+                "trap_answers": [str(shape_total)],
             },
         ],
+        "evaluation": {
+            "relatability": "Any child or adult can scan the grid row by row and count matching shapes in under 1 minute.",
+            "fundamental_logic": f"Tests visual conjunction counting ({target_color} + {target_shape}) with one exact integer answer.",
+            "uniqueness": "Parametric grid instance; verify uniqueness against tasks/ before submission.",
+            "reworded_prompts": [
+                f"How many shapes in this grid are both {target_color} and a {target_shape}? Answer with the number only.",
+                f"Scan the grid and count every {target_color} {target_shape}. Reply with a single integer only.",
+            ],
+            "surface_variant_hint": "Change --seed, --target-color, or --target-shape to confirm reproducibility.",
+        },
         "metadata": {
             "grid_size": grid_n,
+            "target_color": target_color,
+            "target_shape": target_shape,
             "target_count": target_count,
-            "total_red": red_total,
-            "total_triangles": tri_total,
+            "total_target_color": color_total,
+            "total_target_shape": shape_total,
         },
     }
     return canvas, task
@@ -592,6 +649,16 @@ def generate_clock_reading(difficulty: str, seed: int) -> Tuple[Canvas, Dict[str
                 "trap_answers": [prior_time, prior_time.lstrip("0")],
             }
         ],
+        "evaluation": {
+            "relatability": "Anyone who can read an analog clock can read the rotated dial in under 1 minute.",
+            "fundamental_logic": "Tests direct visual reading of hand positions relative to the labeled dial rather than upright prior guessing.",
+            "uniqueness": "Parametric rotated clock instance; verify uniqueness against tasks/ before submission.",
+            "reworded_prompts": [
+                "What time does this rotated clock face display? Notice where the red 12 is located; the short black hand shows the hour and the long blue hand shows minutes. Answer in HH:MM format.",
+                "Read the clock hands relative to the red '12' marker (short black = hour, long blue = minute). Reply in HH:MM format.",
+            ],
+            "surface_variant_hint": "Vary --seed to generate different times and dial rotations.",
+        },
         "metadata": {
             "hour": hour,
             "minute": minute,
@@ -691,6 +758,16 @@ def generate_path_connection(difficulty: str, seed: int) -> Tuple[Canvas, Dict[s
                 "trap_answers": [same_row_letter] if same_row_letter != target_letter else [],
             }
         ],
+        "evaluation": {
+            "relatability": "A child can trace the line from number to letter with a finger in under 1 minute.",
+            "fundamental_logic": "Tests continuous path tracing across crossings with one unambiguous letter answer.",
+            "uniqueness": "Parametric path-tracing instance; verify uniqueness against tasks/ before submission.",
+            "reworded_prompts": [
+                f"Follow the line starting at {query_num} on the left side all the way to the right. Which single capital letter does it reach? Answer with one letter only.",
+                f"Which letter on the right is connected by a continuous path to {query_num} on the left? Reply with one capital letter only.",
+            ],
+            "surface_variant_hint": "Vary --seed to change path crossings and queried number.",
+        },
         "metadata": {
             "query_number": query_num,
             "mapping": {str(i + 1): letters[perm[i]] for i in range(n_nodes)},
@@ -699,9 +776,15 @@ def generate_path_connection(difficulty: str, seed: int) -> Tuple[Canvas, Dict[s
     return canvas, task
 
 
-def generate_polygon_overlap(difficulty: str, seed: int) -> Tuple[Canvas, Dict[str, Any]]:
+def generate_polygon_overlap(
+    difficulty: str,
+    seed: int,
+    target_color: str = "red",
+) -> Tuple[Canvas, Dict[str, Any]]:
     """Generate geometric containment & boundary-crossing trap task."""
     rng = random.Random(seed)
+    if target_color not in PALETTE or target_color == "blue":
+        raise ValueError("polygon_overlap target_color must be a palette color other than 'blue'")
     w, h = 680, 560
     canvas = Canvas(w, h, bg=(248, 250, 252))
     cx, cy = w / 2.0, h / 2.0
@@ -739,7 +822,7 @@ def generate_polygon_overlap(difficulty: str, seed: int) -> Tuple[Canvas, Dict[s
             placed_inside.append((px, py))
 
     for px, py in placed_inside:
-        _draw_shape(canvas, "triangle", px, py, tri_r, "red", angle_rad=rng.uniform(-0.3, 0.3))
+        _draw_shape(canvas, "triangle", px, py, tri_r, target_color, angle_rad=rng.uniform(-0.3, 0.3))
 
     # Inside distractor squares/circles (not triangles)
     placed_other: List[Point] = []
@@ -751,24 +834,24 @@ def generate_polygon_overlap(difficulty: str, seed: int) -> Tuple[Canvas, Dict[s
         px, py = cx + rad * math.cos(ang), cy + rad * math.sin(ang)
         if all(math.hypot(px - qx, py - qy) >= 38 for qx, qy in placed_inside + placed_other):
             placed_other.append((px, py))
-            _draw_shape(canvas, rng.choice(["circle", "square"]), px, py, 14.0, "red")
+            _draw_shape(canvas, rng.choice(["circle", "square"]), px, py, 14.0, target_color)
 
-    # Boundary-crossing red triangles (explicitly NOT completely inside)
+    # Boundary-crossing triangles (explicitly NOT completely inside)
     for k in range(boundary_tri):
         ang = (k / max(1, boundary_tri)) * 2 * math.pi + rng.uniform(-0.2, 0.2)
         px, py = cx + big_r * math.cos(ang), cy + big_r * math.sin(ang)
-        _draw_shape(canvas, "triangle", px, py, tri_r, "red", angle_rad=ang)
+        _draw_shape(canvas, "triangle", px, py, tri_r, target_color, angle_rad=ang)
 
-    # Outside red triangles
+    # Outside triangles
     for k in range(outside_tri):
         ang = (k / max(1, outside_tri)) * 2 * math.pi + 0.5
         rad = big_r + 52.0
         px, py = cx + rad * math.cos(ang), cy + rad * math.sin(ang)
-        _draw_shape(canvas, "triangle", px, py, tri_r, "red", angle_rad=rng.uniform(-0.3, 0.3))
+        _draw_shape(canvas, "triangle", px, py, tri_r, target_color, angle_rad=rng.uniform(-0.3, 0.3))
 
     actual_inside = len(placed_inside)
     prompt = (
-        "How many RED TRIANGLES are COMPLETELY inside the large blue circle "
+        f"How many {target_color.upper()} TRIANGLES are COMPLETELY inside the large blue circle "
         "(do NOT count triangles that touch or cross the blue border, or non-triangle shapes)?\n"
         "Answer with a single integer only."
     )
@@ -804,15 +887,26 @@ def generate_polygon_overlap(difficulty: str, seed: int) -> Tuple[Canvas, Dict[s
             },
             {
                 "trap_id": "all_triangles_trap",
-                "description": "Counting all red triangles in the image regardless of enclosure.",
+                "description": f"Counting all {target_color} triangles in the image regardless of enclosure.",
                 "trap_answers": [str(actual_inside + boundary_tri + outside_tri)],
             },
         ],
+        "evaluation": {
+            "relatability": "A child or non-technical adult counts the triangles strictly inside the blue circle in seconds.",
+            "fundamental_logic": "Tests strict interior boundary containment vs border-crossing shapes.",
+            "uniqueness": "Parametric geometry containment instance; verify uniqueness against tasks/ before submission.",
+            "reworded_prompts": [
+                f"Count only the {target_color} triangles that sit entirely inside the large blue circle without touching its border. Reply with the number only.",
+                f"How many {target_color} triangles lie strictly inside the blue circle (exclude any touching the edge, outside it, or non-triangles)? Answer with a single integer only.",
+            ],
+            "surface_variant_hint": "Vary --seed or --target-color (e.g. green or yellow) to test reproducibility.",
+        },
         "metadata": {
+            "target_color": target_color,
             "inside_triangles": actual_inside,
             "boundary_triangles": boundary_tri,
             "outside_triangles": outside_tri,
-            "inside_other_red_shapes": len(placed_other),
+            "inside_other_shapes": len(placed_other),
         },
     }
     return canvas, task
@@ -850,17 +944,30 @@ def generate_single(
     seed: int,
     mode: str,
     red_jar: int | None = None,
+    target_color: str = "red",
+    target_shape: str = "triangle",
 ) -> Tuple[Canvas, Dict[str, Any]]:
     if archetype == "jar_buttons":
-        return generate_jar_buttons(difficulty=difficulty, seed=seed, mode=mode, red_jar=red_jar)
+        return generate_jar_buttons(
+            difficulty=difficulty,
+            seed=seed,
+            mode=mode,
+            red_jar=red_jar,
+            target_color=target_color,
+        )
     if archetype == "grid_counting":
-        return generate_grid_counting(difficulty=difficulty, seed=seed)
+        return generate_grid_counting(
+            difficulty=difficulty,
+            seed=seed,
+            target_color=target_color,
+            target_shape=target_shape,
+        )
     if archetype == "clock_reading":
         return generate_clock_reading(difficulty=difficulty, seed=seed)
     if archetype == "path_connection":
         return generate_path_connection(difficulty=difficulty, seed=seed)
     if archetype == "polygon_overlap":
-        return generate_polygon_overlap(difficulty=difficulty, seed=seed)
+        return generate_polygon_overlap(difficulty=difficulty, seed=seed, target_color=target_color)
     raise ValueError(f"Unsupported archetype: {archetype}")
 
 
@@ -881,6 +988,23 @@ def main() -> int:
     parser.add_argument("--gradient", action="store_true", help="Generate easy/medium/hard gradient variants.")
     parser.add_argument("--mode", default="false_premise", choices=["false_premise", "mixed", "null_set"], help="Jar buttons mode.")
     parser.add_argument("--red-jar", type=int, default=None, help="1-based jar index holding red buttons in false_premise mode (default: 2).")
+    parser.add_argument(
+        "--target-color",
+        default="red",
+        choices=["red", "blue", "green", "yellow", "purple"],
+        help="Target color for color-filtered archetypes (default: red).",
+    )
+    parser.add_argument(
+        "--target-shape",
+        default="triangle",
+        choices=["triangle", "circle", "square"],
+        help="Target shape for grid_counting (default: triangle).",
+    )
+    parser.add_argument(
+        "--repro-variant",
+        action="store_true",
+        help="Also generate a surface_variant/ subfolder with modified seed/color for reproducibility testing.",
+    )
     parser.add_argument("--seed", type=int, default=42, help="Deterministic RNG seed.")
     args = parser.parse_args()
 
@@ -890,7 +1014,15 @@ def main() -> int:
         tiers = []
         for idx, diff in enumerate(DIFFICULTIES):
             tier_seed = args.seed + idx * 101
-            canvas, task = generate_single(args.archetype, diff, tier_seed, args.mode, red_jar=args.red_jar)
+            canvas, task = generate_single(
+                args.archetype,
+                diff,
+                tier_seed,
+                args.mode,
+                red_jar=args.red_jar,
+                target_color=args.target_color,
+                target_shape=args.target_shape,
+            )
             _write_task_bundle(out_root / diff, canvas, task)
             tiers.append(
                 {
@@ -912,9 +1044,34 @@ def main() -> int:
             f.write("\n")
         print(f"Generated gradient bundle at {out_root} ({len(tiers)} tiers)")
     else:
-        canvas, task = generate_single(args.archetype, args.difficulty, args.seed, args.mode, red_jar=args.red_jar)
+        canvas, task = generate_single(
+            args.archetype,
+            args.difficulty,
+            args.seed,
+            args.mode,
+            red_jar=args.red_jar,
+            target_color=args.target_color,
+            target_shape=args.target_shape,
+        )
         _write_task_bundle(out_root, canvas, task)
         print(f"Generated task {task['task_id']} at {out_root} (gt={task['ground_truth']['display']})")
+
+        if args.repro_variant:
+            alt_color = "green" if args.target_color != "green" else "yellow"
+            alt_shape = "square" if args.target_shape != "square" else "circle"
+            alt_seed = args.seed + 777
+            alt_red_jar = ((args.red_jar or 2) % 5) + 1 if args.archetype == "jar_buttons" else None
+            v_canvas, v_task = generate_single(
+                args.archetype,
+                args.difficulty,
+                alt_seed,
+                args.mode,
+                red_jar=alt_red_jar,
+                target_color=alt_color,
+                target_shape=alt_shape,
+            )
+            _write_task_bundle(out_root / "surface_variant", v_canvas, v_task)
+            print(f"Generated surface-detail variant at {out_root / 'surface_variant'} (gt={v_task['ground_truth']['display']})")
     return 0
 
 

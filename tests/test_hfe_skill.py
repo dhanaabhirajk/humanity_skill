@@ -167,6 +167,162 @@ class TestHFESkill(unittest.TestCase):
         self.assertIn("name: blind-solver", agent_md)
         self.assertIn("tools: [read_file]", agent_md)
 
+    def test_rubric_grading_and_validation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "six_keys_rubric"
+            canvas, base_task = generate_task.generate_grid_counting("easy", seed=3)
+            task = {
+                **base_task,
+                "task_id": "six_keys_rubric_test",
+                "archetype": "custom_visual",
+                "prompt": "Look at the boxes. Which box contains exactly six keys?",
+                "ground_truth": {
+                    "type": "rubric",
+                    "value": "No box contains six keys.",
+                    "display": "Must say that no box contains six keys. Answering 'Box 4' is incorrect.",
+                },
+                "grading": {
+                    "mode": "rubric",
+                    "case_sensitive": False,
+                    "rubric": {
+                        "summary": "Must say that no box contains six keys. Answering 'Box 4' is incorrect.",
+                        "must_include_all": [
+                            ["no box", "none of the boxes", "zero boxes"],
+                            ["six keys", "6 keys"],
+                        ],
+                        "must_not_include": ["box 4"],
+                    },
+                },
+                "agent_traps": [
+                    {
+                        "trap_id": "false_premise_pick",
+                        "description": "Picking Box 4 despite it having 5 keys.",
+                        "trap_answers": ["Box 4"],
+                    }
+                ],
+            }
+            generate_task._write_task_bundle(out, canvas, task)
+
+            ok, errors = validate_task.validate_bundle(out, strict=True)
+            self.assertTrue(ok, f"Strict rubric validation failed: {errors}")
+
+            self.assertTrue(grade_task.grade_single_task(task, "No box contains six keys.")["correct"])
+            self.assertTrue(
+                grade_task.grade_single_task(
+                    task,
+                    "Box 4 only has 5 keys.\nTherefore, none of the boxes contain 6 keys.",
+                )["correct"]
+            )
+            trap_res = grade_task.grade_single_task(task, "Box 4")
+            self.assertFalse(trap_res["correct"])
+            self.assertIn("false_premise_pick", trap_res["triggered_traps"])
+
+    def test_exact_text_semicolon_list_and_strict_format_checks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "color_list"
+            canvas, base_task = generate_task.generate_grid_counting("easy", seed=9)
+            task = {
+                **base_task,
+                "task_id": "color_list_test",
+                "archetype": "custom_visual",
+                "prompt": "List the three colors shown from left to right, separated by semicolons.",
+                "ground_truth": {
+                    "type": "text",
+                    "value": "red; blue; green",
+                    "display": "red; blue; green",
+                },
+                "grading": {
+                    "mode": "exact_text",
+                    "separator": ";",
+                    "order_sensitive": True,
+                    "case_sensitive": False,
+                },
+                "agent_traps": [],
+            }
+            generate_task._write_task_bundle(out, canvas, task)
+            ok, errors = validate_task.validate_bundle(out, strict=True)
+            self.assertTrue(ok, errors)
+
+            self.assertTrue(grade_task.grade_single_task(task, "Red; Blue ; green.")["correct"])
+            self.assertFalse(grade_task.grade_single_task(task, "blue; red; green")["correct"])
+
+            # Strict mode catches missing format hint on exact-value prompts.
+            task["prompt"] = "What are the three colors shown?"
+            generate_task._write_task_bundle(out, canvas, task)
+            ok_strict, strict_errors = validate_task.validate_bundle(out, strict=True)
+            self.assertFalse(ok_strict)
+            self.assertTrue(any("output format" in e for e in strict_errors))
+
+    def test_eligibility_single_image_and_uniqueness_gates(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            t1 = root / "task_one"
+            canvas, task = generate_task.generate_grid_counting("easy", seed=11)
+            generate_task._write_task_bundle(t1, canvas, task)
+
+            # Second image in directory must fail validation.
+            (t1 / "extra.png").write_bytes((t1 / "image.png").read_bytes())
+            ok_img, errs_img = validate_task.validate_bundle(t1)
+            self.assertFalse(ok_img)
+            self.assertTrue(any("at most one image" in e for e in errs_img))
+            (t1 / "extra.png").unlink()
+
+            # Viral prompt must be rejected.
+            viral = dict(task, prompt="How many R's are in strawberry? Answer with the number only.")
+            ok_viral, errs_viral = validate_task.check_task_eligibility(viral)
+            self.assertEqual(len(ok_viral), 1)
+
+            # Near-duplicate check across tasks directory.
+            t2 = root / "task_two"
+            generate_task._write_task_bundle(t2, canvas, task)
+            ok_dup, dup_errs = validate_task.validate_bundle(t2, strict=True, check_uniqueness=True, tasks_root=root)
+            self.assertFalse(ok_dup)
+            self.assertTrue(any("Near-duplicate" in e for e in dup_errs))
+
+    def test_repro_variant_generation_and_reproducibility_grading(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "grid_repro"
+            sys.argv = [
+                "generate_task.py",
+                "--archetype",
+                "grid_counting",
+                "--difficulty",
+                "medium",
+                "--seed",
+                "21",
+                "--target-color",
+                "blue",
+                "--target-shape",
+                "square",
+                "--repro-variant",
+                "--output-dir",
+                str(out),
+            ]
+            self.assertEqual(generate_task.main(), 0)
+            ok_main, errs_main = validate_task.validate_bundle(out, strict=True)
+            self.assertTrue(ok_main, errs_main)
+            ok_var, errs_var = validate_task.validate_bundle(out / "surface_variant", strict=True)
+            self.assertTrue(ok_var, errs_var)
+
+            main_task = json.loads((out / "task.json").read_text(encoding="utf-8"))
+            self.assertGreaterEqual(len(main_task["evaluation"]["reworded_prompts"]), 2)
+            self.assertIn("BLUE SQUARES", main_task["prompt"])
+
+            trials = [
+                {"model": "gemini-4-hydrogen-high", "variant": "original_1", "prediction": "99"},
+                {"model": "gemini-4-hydrogen-high", "variant": "reworded", "prediction": "99"},
+                {
+                    "model": "gemini-4-hydrogen-high",
+                    "variant": "surface_variant",
+                    "prediction": "99",
+                    "task_path": str(out / "surface_variant"),
+                },
+                {"model": "other-model", "variant": "original_1", "prediction": main_task["ground_truth"]["display"]},
+            ]
+            rep = grade_task.grade_reproducibility(trials, default_task_path=out)
+            self.assertTrue(rep["model_summaries"]["gemini-4-hydrogen-high"]["reproducible_failure"])
+            self.assertFalse(rep["model_summaries"]["other-model"]["reproducible_failure"])
+
 
 if __name__ == "__main__":
     unittest.main()
