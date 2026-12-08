@@ -1,0 +1,80 @@
+{
+  "schema_version": "1.0",
+  "task_id": "car_straight_exit_medium_1",
+  "archetype": "car_straight_exit",
+  "category": "Spatial reasoning / forward path clearance for vehicles, with an image",
+  "difficulty": "medium",
+  "seed": 1,
+  "prompt": "Look at this top-down view of a walled parking lot with 6 numbered cars (1 to 6) and 6 open EXIT gates. Suppose each car can only drive straight forward in the direction its yellow headlights point (no turning or reversing). Which numbered cars can drive straight forward out of an EXIT gate without hitting any concrete wall, orange bollard, striped barrier, or another car? Answer with only the car number(s) separated by commas, or 'None' if no car can exit.",
+  "image_path": "image.png",
+  "svg_path": "image.svg",
+  "ground_truth": {
+    "type": "number_set",
+    "value": [
+      1,
+      4,
+      6
+    ],
+    "display": "1, 4, 6"
+  },
+  "grading": {
+    "mode": "exact_set",
+    "allow_none": true,
+    "case_sensitive": false,
+    "numeric_tolerance": 0
+  },
+  "human_rationale": "Trace each car's full width straight forward in the direction its yellow headlights shine: Car 1 faces left with a clear lane straight out of the upper-left EXIT (the orange bollard above is outside its lane). Car 2 sits near the top-left EXIT but its yellow headlights point downward (red taillights face the exit), so driving forward crashes into Car 3 and the bottom wall. Car 3 faces right toward two orange bollards whose inner gap (36px) is narrower than Car 3's width (58px), so it cannot pass between them. Car 4 faces down and passes cleanly to the right of the striped barrier out through the bottom-right EXIT. Car 5 faces down toward the bottom-center EXIT, but the striped barrier near the bottom overlaps the left half of its forward path. Car 6 faces left with a clear straight shot out through the lower-left EXIT (the bollard above is outside its lane and the barrier is behind it). Therefore, cars 1, 4, and 6 can exit.",
+  "agent_traps": [
+    {
+      "trap_id": "taillight_facing_exit",
+      "description": "Agent flags Car 2 as able to exit because it sits right next to the top-left EXIT, ignoring that its yellow headlights point downward into the lot rather than toward the exit.",
+      "trap_answers": [
+        "1, 2, 4, 6",
+        "1, 2, 3, 4, 6"
+      ]
+    },
+    {
+      "trap_id": "narrow_bollard_gap",
+      "description": "Agent assumes Car 3 fits through the narrow gap between the two orange bollards ahead of it.",
+      "trap_answers": [
+        "1, 3, 4, 6",
+        "1, 3, 4, 5, 6"
+      ]
+    },
+    {
+      "trap_id": "off_center_barrier_missed",
+      "description": "Agent misses that the striped barrier near the bottom-center EXIT overlaps the left half of Car 5's forward lane.",
+      "trap_answers": [
+        "1, 4, 5, 6"
+      ]
+    },
+    {
+      "trap_id": "false_alarm_adjacent_barrier",
+      "description": "Agent flags Car 4 as blocked by the striped barrier near the bottom-right, even though the barrier sits cleanly to the left of Car 4's path.",
+      "trap_answers": [
+        "1, 6"
+      ]
+    }
+  ],
+  "evaluation": {
+    "relatability": "Any child or non-technical adult understands driving straight forward in the direction a car's headlights point and checking whether anything blocks its width before reaching an EXIT, solvable in under 1 minute with no tools or driving-law trivia.",
+    "fundamental_logic": "Tests basic 2D orientation parsing, straight-corridor projection, and object-width-to-gap clearance; every car has one unambiguous answer checkable at a glance.",
+    "uniqueness": "Original top-down parking lot forward-exit task related to cars; distinct from door swing clearance, concentric cycle breaks, jar counting, and broadcast audit tasks.",
+    "reworded_prompts": [
+      "In this bird's-eye parking lot diagram, 6 numbered cars (1 through 6) can each move strictly straight ahead in the direction of their yellow headlights without steering or backing up. Which cars have a completely unobstructed straight path out through an EXIT opening? Reply with only the car numbers separated by commas, or 'None'."
+    ],
+    "surface_variant_hint": "Change car colors and swap which cars are clear vs. blocked (e.g., face Car 2 upward, move the narrow bollard pair ahead of Car 1, shift the striped barrier into Car 4's path and clear of Car 5, and place a bollard in Car 6's lane) to confirm the model failure is not a fluke."
+  },
+  "metadata": {
+    "car_dimensions_px": [102, 58],
+    "bollard_gap_px": 36,
+    "cars": [
+      {"car": 1, "facing": "L", "can_exit": true},
+      {"car": 2, "facing": "D", "can_exit": false},
+      {"car": 3, "facing": "R", "can_exit": false},
+      {"car": 4, "facing": "D", "can_exit": true},
+      {"car": 5, "facing": "D", "can_exit": false},
+      {"car": 6, "facing": "L", "can_exit": true}
+    ]
+  }
+}

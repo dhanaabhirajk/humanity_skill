@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.0",
+  "task_id": "bed_woven_blanket_medium_1",
+  "archetype": "bed_woven_blanket",
+  "category": "Visual perception / over-under weave pattern tracing on a bed, with an image",
+  "difficulty": "medium",
+  "seed": 1,
+  "prompt": "Look at this woven blanket laid on a bed, made of 6 horizontal straps (1 to 6) and 6 vertical straps (A to F) that weave over and under each other. Which horizontal strap(s) (1 to 6) pass OVER vertical straps A, B, and C, and UNDER vertical straps D, E, and F? Answer with only the strap number(s) separated by commas, or 'None'.",
+  "image_path": "image.png",
+  "svg_path": "image.svg",
+  "ground_truth": {
+    "type": "number_set",
+    "value": [
+      2,
+      5
+    ],
+    "display": "2, 5"
+  },
+  "grading": {
+    "mode": "exact_set",
+    "allow_none": true,
+    "case_sensitive": false,
+    "numeric_tolerance": 0
+  },
+  "human_rationale": "Trace each horizontal strap across vertical straps A through F: Strap 1 (red) passes OVER A, B, C, and also OVER D (fails at D). Strap 2 (yellow) passes OVER A, B, C and UNDER D, E, F (matches). Strap 3 (teal) passes UNDER A (fails at A). Strap 4 (blue) passes UNDER C (fails at C). Strap 5 (violet) passes OVER A, B, C and UNDER D, E, F (matches). Strap 6 (pink) passes OVER E (fails at E). Therefore, only straps 2 and 5 match.",
+  "agent_traps": [
+    {
+      "trap_id": "missed_match_none",
+      "description": "Agent misreads one or more crossings on Strap 2 or Strap 5 and concludes that no strap satisfies the condition ('None').",
+      "trap_answers": [
+        "None"
+      ]
+    },
+    {
+      "trap_id": "single_crossing_miss",
+      "description": "Agent misses a single-crossing exception on Strap 1 (OVER D), Strap 3 (UNDER A), Strap 4 (UNDER C), or Strap 6 (OVER E).",
+      "trap_answers": [
+        "1, 2, 5",
+        "2, 5, 6",
+        "2, 3, 5",
+        "2, 4, 5"
+      ]
+    },
+    {
+      "trap_id": "partial_drop",
+      "description": "Agent identifies only one of the two matching straps (2 or 5).",
+      "trap_answers": [
+        "2",
+        "5"
+      ]
+    }
+  ],
+  "evaluation": {
+    "relatability": "Any child or non-technical adult can check whether each horizontal strap sits unbroken over the first three vertical straps (A, B, C) and tucked under the last three (D, E, F) in ~20 seconds with no tools.",
+    "fundamental_logic": "Tests basic 2D occlusion and over-under weave pattern matching with one exact answer set checkable at a glance.",
+    "uniqueness": "Original top-down 6x6 woven blanket on a bed; distinct from car parking exit, corridor door maze, concentric cycle breaks, jar button counting, and broadcast cable audit.",
+    "reworded_prompts": [
+      "In this top-down view of a bed with a woven blanket, horizontal bands 1 through 6 cross vertical bands A through F. Which numbered horizontal band(s) lie ON TOP OF bands A, B, and C, and UNDERNEATH bands D, E, and F? Reply with only the band number(s) separated by commas, or 'None'."
+    ],
+    "surface_variant_hint": "Change the bed and strap color palette and shift which horizontal straps match OVER A-C / UNDER D-F (e.g., straps 1 and 4 instead of 2 and 5) to confirm the model failure persists."
+  },
+  "metadata": {
+    "target_over": ["A", "B", "C"],
+    "target_under": ["D", "E", "F"],
+    "rows": {
+      "1": ["O", "O", "O", "O", "U", "U"],
+      "2": ["O", "O", "O", "U", "U", "U"],
+      "3": ["U", "O", "O", "U", "U", "U"],
+      "4": ["O", "O", "U", "U", "U", "U"],
+      "5": ["O", "O", "O", "U", "U", "U"],
+      "6": ["O", "O", "O", "U", "O", "U"]
+    }
+  }
+}
