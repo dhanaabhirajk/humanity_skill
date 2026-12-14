@@ -1,0 +1,44 @@
+{
+  "schema_version": "1.0",
+  "task_id": "cafe_table_chair_orientation_42",
+  "archetype": "cafe_table_chair_orientation",
+  "category": "Visual perception / radial object orientation around tables, with an image",
+  "difficulty": "medium",
+  "seed": 42,
+  "prompt": "Look at this top-down view of 6 numbered round tables (1 to 6), each surrounded by 6 chairs. Every chair has a dark brown curved backrest on its back and an open blue seat facing forward. At which numbered table(s) do ALL 6 chairs face straight inward toward the table (none turned outward or sideways)? Answer with only the table number(s) separated by commas, or 'None'.",
+  "image_path": "image.png",
+  "svg_path": "image.svg",
+  "ground_truth": {
+    "type": "number_set",
+    "value": [2, 5],
+    "display": "2, 5"
+  },
+  "grading": {
+    "mode": "exact_set",
+    "allow_none": true,
+    "case_sensitive": false,
+    "numeric_tolerance": 0
+  },
+  "human_rationale": "Check each of the 6 tables to see if all 6 chairs have their open blue seat facing the table center and dark brown backrest on the outside: Table 1 has a bottom-left chair facing outward; Table 2 has all 6 chairs facing inward; Table 3 has a right-side chair turned 90 degrees sideways; Table 4 has a bottom chair facing outward and a top chair turned sideways; Table 5 has all 6 chairs facing inward; Table 6 has a top-left chair facing outward. Only Tables 2 and 5 qualify.",
+  "agent_traps": [
+    {
+      "trap_id": "missed_rotated_chair",
+      "description": "Agent fails to notice a single outward-facing or sideways chair around Table 1, 3, 4, or 6 due to off-axis rotation angles.",
+      "trap_answers": ["2", "5", "1, 2, 5", "2, 3, 5", "2, 5, 6", "1, 2, 3, 5, 6", "1, 3, 4, 6", "None"]
+    }
+  ],
+  "evaluation": {
+    "relatability": "Any child or non-technical adult recognizes dining chairs around round tables from above and spots backwards or sideways chairs in ~20 seconds with no tools.",
+    "fundamental_logic": "Tests local 2D rotational orientation relative to a circular table center across 36 chairs, yielding one unambiguous set of qualifying tables.",
+    "uniqueness": "Original top-down dining table and chair orientation check; distinct from woven blanket crossings, bookshelf stationery, car straight exit, concentric cycles, corridor door maze, dog leash crossings, jar buttons, and TV broadcast audit.",
+    "reworded_prompts": [
+      "In this top-down diagram of 6 numbered round tables (1-6), each chair has a brown curved backrest on its back and an open blue cushion in front. Which table(s) have every single one of their 6 chairs facing inward toward the table? Reply with only the table number(s) separated by commas, or 'None'."
+    ],
+    "surface_variant_hint": "Change seat cushion color (e.g., green or coral), vary base angles, use 6 tables in a 2x3 or staggered layout, and switch qualifying tables (e.g., Tables 1 and 4)."
+  },
+  "metadata": {
+    "num_tables": 6,
+    "chairs_per_table": 6,
+    "qualifying_tables": [2, 5]
+  }
+}
