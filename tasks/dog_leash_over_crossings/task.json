@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "task_id": "dog_leash_over_crossings_medium_42",
+  "archetype": "dog_leash_over_crossings",
+  "category": "Visual perception / path tracing and over-under crossing count, with an image",
+  "difficulty": "medium",
+  "seed": 42,
+  "prompt": "Follow Dog 2's brown leash from Dog 2 to its bowl. Along the way, how many times does Dog 2's leash pass OVER another leash (staying unbroken on top while the other leash breaks underneath)? Answer with the number only.",
+  "image_path": "image.png",
+  "svg_path": "image.svg",
+  "ground_truth": {
+    "type": "number",
+    "value": 6,
+    "display": "6"
+  },
+  "grading": {
+    "mode": "exact_number",
+    "case_sensitive": false,
+    "numeric_tolerance": 0
+  },
+  "human_rationale": "Place a finger on Dog 2's collar ring and trace its brown leash smoothly to Bowl F, counting only crossings where Dog 2's leash stays unbroken on top: (1) UNDER Dog 1 at x=265, y=210; up and right, then down at x=420: (2) OVER Dog 4 at y=145 [count=1], (3) OVER Dog 4 at y=430 [count=2], (4) UNDER Dog 1 at y=470, (5) UNDER Dog 5 at y=540; right at y=585 and up at x=620: (6) UNDER Dog 4 at y=365, (7) OVER Dog 5 at y=295 [count=3]; right at y=255: (8) OVER Dog 5 at x=675 [count=4], (9) UNDER Dog 3 at x=725, (10) OVER Dog 1 at x=775 [count=5], (11) UNDER Dog 6 at x=825; down at x=870: (12) OVER Dog 6 at y=308 [count=6], then right into Bowl F. Total OVER crossings = 6.",
+  "agent_traps": [
+    {
+      "trap_id": "over_under_confusion",
+      "description": "Agent misclassifies UNDER gaps as OVER crossings or loses track of Dog 2's path mid-loop.",
+      "trap_answers": ["3", "4", "5", "7", "8", "9", "12"]
+    }
+  ],
+  "evaluation": {
+    "relatability": "Any child or non-technical adult can trace Dog 2's leash with a finger from collar to bowl in ~20 seconds and count how many times it stays unbroken on top.",
+    "fundamental_logic": "Tests continuous non-monotonic path tracking combined with local over-vs-under bridge discrimination, yielding one unambiguous integer count.",
+    "uniqueness": "Original looping dog-leash path with per-crossing mixed over/under bridge counting; distinct from 6x6 bed blanket strap weaving, parking lot exit, corridor door maze, concentric rings, jar counting, shelf counting, and TV broadcast audit.",
+    "reworded_prompts": [
+      "Trace Dog 2's leash all the way from Dog 2 on the left to its bowl on the right. How many intersections along Dog 2's leash have Dog 2's leash crossing ON TOP of another leash? Reply with only the integer count."
+    ],
+    "surface_variant_hint": "Change background, dog, bowl, and leash colors, swap the leash routes, and ask for Dog 4's over-crossings instead (e.g., 5 OVER / 4 UNDER)."
+  },
+  "metadata": {
+    "total_crossings": 24,
+    "target_dog": 2,
+    "target_bowl": "F",
+    "target_over_count": 6,
+    "target_under_count": 6
+  }
+}

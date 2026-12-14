@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0",
+  "task_id": "bookshelf_stationery_count",
+  "archetype": "custom",
+  "category": "Visual counting / object association",
+  "difficulty": "easy",
+  "seed": 1,
+  "prompt": "Look at the three numbered shelves. Count all the books on the one shelf that has exactly one yellow pencil and exactly one eraser. Answer with the number only.",
+  "image_path": "image.png",
+  "svg_path": "image.svg",
+  "ground_truth": {
+    "type": "exact_number",
+    "value": 4,
+    "display": "4"
+  },
+  "grading": {
+    "mode": "exact_number",
+    "allow_none": false,
+    "case_sensitive": false,
+    "numeric_tolerance": 0
+  },
+  "human_rationale": "Shelf 1 is the only shelf containing exactly one yellow pencil and exactly one eraser. It has four blue books.",
+  "agent_traps": [
+    {
+      "trap_id": "pencil_only_shelf",
+      "description": "Mistaking Shelf 2 for a match because it has a pencil, while overlooking that it has no eraser.",
+      "trap_answers": ["3"]
+    },
+    {
+      "trap_id": "eraser_only_shelf",
+      "description": "Mistaking Shelf 3 for a match because it has an eraser, while overlooking that it has no pencil.",
+      "trap_answers": ["5"]
+    }
+  ],
+  "evaluation": {
+    "relatability": "A child or non-technical adult can find the shelf containing both items and count its books in under a minute.",
+    "fundamental_logic": "Tests basic object association and counting; the matching shelf and answer are clear at a glance.",
+    "uniqueness": "No existing task combines bookshelves, pencils, and erasers or asks for counting books on the shelf matching both objects.",
+    "reworded_prompts": [
+      "Which number gives the number of books on the single shelf that contains both one yellow pencil and one eraser? Answer with the number only."
+    ],
+    "surface_variant_hint": "Swap the book colors and arrange a different shelf as the one with both objects, while keeping one pencil and one eraser on only that shelf."
+  },
+  "metadata": {
+    "shelf_1_books": 4,
+    "shelf_2_books": 3,
+    "shelf_3_books": 5,
+    "matching_shelf": 1
+  }
+}
